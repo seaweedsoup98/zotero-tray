@@ -34,6 +34,76 @@ function setup(application = { debug() {}, logError() {} }) {
   return { controller, win, base, listeners, close, application, sandbox };
 }
 
+// Starts the controller with fake platform services and returns hooks to the
+// registered launch handler.
+async function startWithServices() {
+  const context = setup({ debug() {}, logError() {}, isWin: true, getMainWindows: () => [] });
+  const { controller, sandbox, base } = context;
+  const factories = new Map(), categories = new Map();
+  sandbox.Services = {
+    io: { newURI: x => x }, obs: { addObserver() {}, removeObserver() {} },
+    dirsvc: { get: () => ({ path: 'C:\Windows\System32' }) },
+    locale: { appLocaleAsBCP47: 'en-US' },
+    uuid: { generateUUID: () => ({ toString: () => '{launch-handler}' }) },
+    catMan: {
+      addCategoryEntry(category, entry, contract) { categories.set(`${category}/${entry}`, contract); },
+      deleteCategoryEntry(category, entry) { categories.delete(`${category}/${entry}`); }
+    }
+  };
+  sandbox.Components = {
+    interfaces: { nsIComponentRegistrar: {}, nsICommandLine: { STATE_INITIAL_LAUNCH: 0, STATE_REMOTE_AUTO: 1 } },
+    classes: { '@mozilla.org/addons/addon-manager-startup;1': {
+      getService: () => ({ registerChrome: () => ({ destruct() {} }) })
+    } },
+    manager: { QueryInterface: () => ({
+      registerFactory(cid, description, contract, factory) { factories.set(cid, { contract, factory }); },
+      unregisterFactory(cid, factory) { assert.equal(factories.get(cid).factory, factory); factories.delete(cid); }
+    }) },
+    ID: id => id
+  };
+  sandbox.ChromeUtils = {
+    importESModule: () => ({ ctypes: {
+      winapi_abi: {}, int32_t: {}, uint32_t: {}, uintptr_t: x => x, intptr_t: {}, voidptr_t: {},
+      UInt64: x => x, cast: x => x,
+      open: () => ({
+        declare: name => name === 'IsWindowVisible' ? () => (base.visibility ? 1 : 0) : () => 1,
+        close() {}
+      })
+    } }),
+    generateQI: () => function () { return this; }
+  };
+  sandbox.ChromeWorker = function () {
+    this.postMessage = message => {
+      if (message.type === 'stop') queueMicrotask(() => this.onmessage({ data: { type: 'stopped' } }));
+    };
+    this.terminate = () => {};
+  };
+  await controller.start({ rootURI: 'test/', version: 'test' });
+  controller.onMessage({ type: 'ready', hwnd: '1', readyAt: Date.now(), workerInitMs: 1, pointerBits: 64 });
+  const launch = (state, flags = []) => {
+    const [{ factory }] = factories.values();
+    factory.handle({ state, findFlag: flag => flags.indexOf(flag) });
+  };
+  return { ...context, factories, categories, launch };
+}
+
+test('relaunching Zotero shows the hidden window except for integration commands', async () => {
+  const { controller, base, close, launch, categories, factories } = await startWithServices();
+  assert.equal(categories.get('command-line-handler/b-zotero-tray'),
+    '@seaweedsoup98.github.io/zotero-tray/launch-handler;1');
+  close();
+  assert.equal(base.visibility, false);
+  launch(0);
+  assert.equal(base.visibility, false); // Initial launch belongs to Zotero.
+  launch(1, ['ZoteroIntegrationAgent']);
+  assert.equal(base.visibility, false); // Word/LibreOffice opens its own dialog.
+  launch(1);
+  assert.equal(base.visibility, true);
+  await controller.stop();
+  assert.equal(categories.size, 0);
+  assert.equal(factories.size, 0);
+});
+
 test('close remains normal until tray is ready', () => {
   const { controller, base, close } = setup();
   assert.equal(close().defaultPrevented, false);

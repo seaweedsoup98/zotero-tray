@@ -1,38 +1,41 @@
 # Zotero Tray
 
-Windows 上的 Zotero 托盘插件。关闭主窗口后继续在后台运行，单击托盘图标恢复或激活窗口，右键可正常退出 Zotero。
+Windows용 Zotero 트레이 플러그인입니다. 창을 닫아도 Zotero가 트레이에서 계속 실행됩니다.
 
-安装包只包含可读源码和许可证，不附带 EXE、DLL 或辅助进程。支持深浅色模式、高对比度与 DPI 缩放。
+[lisontowind/zotero-tray](https://github.com/lisontowind/zotero-tray) 0.1.4를 포크했습니다.
 
-## 下载和安装
+## 기능
 
-1. 从 [GitHub Releases](https://github.com/lisontowind/zotero-tray/releases) 下载已发布版本的 `.xpi`；当前源码版本为 **0.1.4**，也可按下方命令本地构建。
-2. 在 Zotero“工具 → 插件”中停用旧托盘插件。
-3. 点击插件窗口的齿轮菜单，选择“从文件安装插件”，安装下载的 `.xpi`。
+- 창 닫기(X, Alt+F4): 트레이로 숨기고 Zotero는 계속 실행
+- 트레이 아이콘 클릭: 창 복원, 창 위치·크기·최대화 상태 유지
+- 트레이 아이콘 우클릭: "Show Zotero", "Quit Zotero" (종료는 Zotero의 일반 종료 절차를 따름)
+- 트레이에 있는 상태에서 바로가기나 작업 표시줄 아이콘으로 Zotero를 다시 실행: 숨겨 둔 창 표시
+- 최소화 버튼, 리더 창, 설정 창은 원래대로 동작
 
-已验证：Windows x64、Zotero **10.0.7**。兼容范围暂限 Zotero 10.0.x。作者：[lisontowind](https://github.com/lisontowind)。
+설치 파일에는 읽을 수 있는 소스와 라이선스만 들어 있습니다. EXE, DLL, 보조 프로세스는 없습니다. 트레이는 Windows 시스템 DLL(user32, shell32, gdi32, kernel32)을 js-ctypes로 별도 스레드(ChromeWorker)에서 호출해 만듭니다.
 
-0.1.3 配置了 GitHub Releases 自动更新入口；对应发布必须同时包含 XPI 和 `updates.json`，且正式发布后才能生效。0.1.2 及更早版本的更新地址为占位地址，需要先手动安装一次 0.1.3 或更高版本。
+## 원본과 다른 점
 
-## 功能
+| | 원본 0.1.4 | 이 포크 0.2.0 |
+|---|---|---|
+| 지원 Zotero | 10.0.x | 9.0 – 10.0.x (둘 다 Firefox 140 ESR 기반) |
+| 다시 실행하면 창 표시 | 없음 (Zotero는 이미 실행 중이면 아무것도 하지 않음) | 있음 (Word/LibreOffice 인용 명령은 제외) |
+| 플러그인 ID | `zotero-tray@local` | `zotero-tray@seaweedsoup98.github.io` |
+| 업데이트 주소 | 원본 저장소 Releases | 이 저장소 Releases |
 
-- 关闭主窗口或按 Alt+F4：隐藏到托盘，Zotero 继续运行。
-- 单击托盘图标：隐藏时恢复，已显示时请求激活，最小化时还原；保留窗口位置、大小和最大化状态。
-- 右键菜单：“显示 Zotero”“退出 Zotero”。退出使用 Zotero 正常流程，支持取消退出。
-- 最小化按钮保持任务栏行为；独立阅读器和设置窗口保持原有关闭行为。
-- 禁用或卸载时恢复隐藏窗口并清理原生资源；托盘故障时恢复窗口。
-- 异常停止等待最多 5 秒；未收到原生清理确认时保留资源，避免无限等待或强制终止回调。延迟确认到达后自动完成清理。
-- 减少空闲消息轮询和图标健康检查；右键菜单按托盘所在显示器刷新 DPI。
-- 原生清理失败时最多尝试 4 次，间隔 250 ms；成功释放的资源不重复释放，失败的资源继续保留。
-- 菜单、字体和图标按需分别更新；只切换菜单主题时复用字体与托盘图标。
-- 托盘故障时显示非阻塞通知，点击可复制诊断信息；清理持续失败时提示正常重启 Zotero。
+ID와 업데이트 주소를 바꿨기 때문에 원본 저장소에 올라오는 버전은 설치되지 않습니다. 업데이트는 이 저장소 Releases에 게시한 버전만 받습니다.
 
-## 文档和验证
+## 설치
 
-- [完整中文说明、构建与测试方法](README.zh-CN.md)
-- [v0.1.4 发布说明](docs/releases/v0.1.4.md)
-- [v0.1.4 验证记录](VALIDATION-0.1.4.md)
-- [MIT 许可证](LICENSE)
+1. `python scripts/build.py`로 `dist/zotero-tray-0.2.0.xpi`를 만듭니다.
+2. Zotero의 도구 → 플러그인 → 톱니바퀴 → "파일에서 플러그인 설치…"로 xpi를 선택합니다.
+3. 다른 트레이 플러그인이 있으면 먼저 비활성화합니다.
+
+## 알아둘 점
+
+시스템 DLL을 Zotero 프로세스 안에서 호출하므로, Windows나 Zotero 업데이트 후 문제가 생기면 Zotero 전체에 영향을 줄 수 있습니다.
+
+## 테스트
 
 ```powershell
 python scripts/build.py
@@ -40,8 +43,8 @@ node --test tests/controller.test.cjs tests/appearance.test.cjs tests/tray-event
 python -m unittest discover -s tests -p test_package.py
 ```
 
-Windows 上可运行 `python scripts/run-windows-tests.py`，在独立配置中一键执行真实 Zotero 集成测试并正常退出测试实例。CI 同时在 Windows 和 Linux 上运行单元与打包测试；可手动选择已安装 Zotero 10 的 Windows 自托管运行器执行原生测试。
+`README.zh-CN.md`, `VALIDATION*.md`, `docs/`는 원본 0.1.x의 문서와 검증 기록입니다.
 
-使用 Windows 系统 DLL 的原生接口，仍需考虑 Zotero 进程内调用的稳定性。扫描记录见对应版本验证文档；扫描通过不保证永不误报，无需关闭防护或添加排除项。
+## 라이선스
 
-本项目为独立实现，与 Zotero 官方无隶属关系。
+MIT. 원저작자 lisontowind. [LICENSE](LICENSE)를 보세요.

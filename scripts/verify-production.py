@@ -23,7 +23,7 @@ function startup() {
       const profile = Services.dirsvc.get("ProfD", Components.interfaces.nsIFile).path;
       if (profile.toLowerCase() !== __PROFILE__.toLowerCase()) throw new Error("Unexpected Zotero profile: " + profile);
       const { AddonManager } = ChromeUtils.importESModule("resource://gre/modules/AddonManager.sys.mjs");
-      const addon = await AddonManager.getAddonByID("zotero-tray@local");
+      const addon = await AddonManager.getAddonByID("zotero-tray@seaweedsoup98.github.io");
       const { ctypes: c } = ChromeUtils.importESModule("resource://gre/modules/ctypes.sys.mjs");
       const system = Services.dirsvc.get("SysD", Components.interfaces.nsIFile).path;
       user = c.open(system + "\\user32.dll");

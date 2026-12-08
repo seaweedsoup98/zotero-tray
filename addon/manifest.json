@@ -1,19 +1,19 @@
 {
   "manifest_version": 2,
   "name": "Zotero Tray",
-  "version": "0.1.4",
-  "description": "关闭到 Windows 托盘，支持显示窗口和正常退出；不附带可执行程序。",
-  "author": "lisontowind",
-  "homepage_url": "https://github.com/lisontowind/zotero-tray",
+  "version": "0.2.0",
+  "description": "Close Zotero to the Windows tray. No bundled executables.",
+  "author": "seaweedsoup98",
+  "homepage_url": "https://github.com/seaweedsoup98/zotero-tray",
   "icons": {
     "48": "icons/icon.svg",
     "96": "icons/icon.svg"
   },
   "applications": {
     "zotero": {
-      "id": "zotero-tray@local",
-      "update_url": "https://github.com/lisontowind/zotero-tray/releases/latest/download/updates.json",
-      "strict_min_version": "10.0",
+      "id": "zotero-tray@seaweedsoup98.github.io",
+      "update_url": "https://github.com/seaweedsoup98/zotero-tray/releases/latest/download/updates.json",
+      "strict_min_version": "9.0",
       "strict_max_version": "10.0.*"
     }
   }

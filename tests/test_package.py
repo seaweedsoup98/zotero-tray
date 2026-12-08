@@ -33,8 +33,10 @@ class PackageTests(unittest.TestCase):
                 "manifest.json", "bootstrap.js", "content/tray-worker.js", "content/appearance.js", "icons/icon.svg", "LICENSE"
             })
             manifest = json.loads(archive.read("manifest.json"))
+            self.assertEqual(manifest["applications"]["zotero"]["strict_min_version"], "9.0")
             self.assertEqual(manifest["applications"]["zotero"]["strict_max_version"], "10.0.*")
-            self.assertEqual(manifest["author"], "lisontowind")
+            self.assertEqual(manifest["author"], "seaweedsoup98")
+            self.assertEqual(manifest["homepage_url"], "https://github.com/seaweedsoup98/zotero-tray")
             repository = manifest["homepage_url"]
             self.assertEqual(manifest["applications"]["zotero"]["update_url"],
                              repository + "/releases/latest/download/updates.json")

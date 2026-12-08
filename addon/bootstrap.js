@@ -25,6 +25,9 @@ var ZoteroTray = {
   version: null,
   lastError: null,
   lastNotice: null,
+  launchHandler: null,
+  // Sorts before Zotero's "m-zotero" so integration flags are still unconsumed.
+  launchHandlerEntry: "b-zotero-tray",
 
   appearance() {
     const win = [...this.windows.keys()].find(win => !win.closed) || Zotero.getMainWindow();
@@ -123,7 +126,56 @@ var ZoteroTray = {
       for (const win of Zotero.getMainWindows()) this.attach(win);
     } catch (error) {
       this.fail(error);
+      return;
     }
+    try {
+      this.registerLaunchHandler();
+    } catch (error) {
+      // Optional: without it, relaunching only leaves the window in the tray.
+      this.log(`Launch handler unavailable: ${error.message}`);
+      Zotero.logError(error);
+    }
+  },
+
+  // Zotero ignores a second launch while its main window exists, so a hidden
+  // window would stay hidden. Show it for every relaunch except Word/LibreOffice
+  // integration commands, which open their own dialogs.
+  registerLaunchHandler() {
+    const Ci = Components.interfaces;
+    const registrar = Components.manager.QueryInterface(Ci.nsIComponentRegistrar);
+    const contractID = "@seaweedsoup98.github.io/zotero-tray/launch-handler;1";
+    const handler = {
+      classID: Components.ID(Services.uuid.generateUUID().toString()),
+      helpInfo: "",
+      handle: cmdLine => {
+        try {
+          if (this.stopping || cmdLine.state === Ci.nsICommandLine.STATE_INITIAL_LAUNCH) return;
+          if (cmdLine.findFlag("ZoteroIntegrationAgent", false) !== -1) return;
+          this.log("Relaunch requested; showing main window");
+          this.showAll();
+        } catch (error) { Zotero.logError(error); }
+      },
+      createInstance(iid) { return this.QueryInterface(iid); },
+      QueryInterface: ChromeUtils.generateQI(["nsICommandLineHandler", "nsIFactory"])
+    };
+    registrar.registerFactory(handler.classID, "Zotero Tray launch handler", contractID, handler);
+    try {
+      Services.catMan.addCategoryEntry("command-line-handler", this.launchHandlerEntry, contractID, false, true);
+    } catch (error) {
+      registrar.unregisterFactory(handler.classID, handler);
+      throw error;
+    }
+    this.launchHandler = { registrar, handler };
+  },
+
+  unregisterLaunchHandler() {
+    const launch = this.launchHandler;
+    if (!launch) return;
+    this.launchHandler = null;
+    try { Services.catMan.deleteCategoryEntry("command-line-handler", this.launchHandlerEntry, false); }
+    catch (error) { Zotero.logError(error); }
+    try { launch.registrar.unregisterFactory(launch.handler.classID, launch.handler); }
+    catch (error) { Zotero.logError(error); }
   },
 
   observe(topic, handler) {
@@ -345,6 +397,7 @@ var ZoteroTray = {
     this.stopping = true;
     this.ready = false;
     clearTimeout(this.readyTimer);
+    this.unregisterLaunchHandler();
     if (!this.quitting && !this.sessionEnding) this.showAll();
     for (const win of [...this.windows.keys()]) this.detach(win);
     for (const [topic, observer] of this.observers) Services.obs.removeObserver(observer, topic);
